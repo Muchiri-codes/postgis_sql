@@ -31,8 +31,16 @@ SELECT name, ST_AsText(geom)
 
 SELECT ST_AsGeoJSON(ST_GeomFromGML('<gml:Point><gml:coordinates>1,1</gml:coordinates></gml:Point>'));
 
+-- SPATIAL JOINS - wher  things get nice
 
-
+SELECT
+  subways.name AS subway_name,
+  neighborhoods.name AS neighborhood_name,
+  neighborhoods.boroname AS borough
+FROM nyc_neighborhoods AS neighborhoods
+JOIN nyc_subway_stations AS subways
+ON ST_Contains(neighborhoods.geom, subways.geom)
+WHERE subways.name = 'Broad St';
 
 
 
