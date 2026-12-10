@@ -124,3 +124,66 @@ CROSS JOIN LATERAL(
   LIMIT 1
 ) AS nearest
 ORDER BY n.name
+
+
+--List the station name and neighborhood name for all subway stations inside neighborhoods located in Brooklyn. Avoid duplicate station rows if a match happens more than once.
+SELECT DISTINCT
+  s.name AS stationName,
+  n.name AS neighborhood_name
+FROM nyc_subway_stations AS s
+JOIN nyc_neighborhoods AS n
+ON ST_Within(s.geom, n.geom) --is s.geom in n.geom
+WHERE n.boroname = 'Brooklyn'
+
+
+--Find the total popn_asian across all census blocks located within 250 meters of the subway station named 'Canal St'. --28463
+SELECT 
+  s.gid,
+  s.name AS station_name,
+  SUM(cb.popn_asian) AS asian_population
+FROM nyc_census_blocks AS cb
+JOIN nyc_subway_stations AS s
+  ON ST_DWithin(cb.geom, s.geom, 250)
+WHERE s.name = 'Canal St'
+GROUP BY s.gid, s.name, s.routes;
+--List each distinct street name and type from nyc_streets that intersects the neighborhood 'Chinatown'.
+
+SELECT DISTINCT 
+  st.name AS street_name,
+  st.type AS street_type
+FROM nyc_streets AS st
+JOIN nyc_neighborhoods AS n
+ON ST_Intersects(st.geom, n.geom)
+WHERE n.name = 'Chinatown'
+
+--For every neighborhood in nyc_neighborhoods, return the neighborhood name, boroname, and the count of intersecting census blocks. Make sure neighborhoods with zero matches still appear.
+
+SELECT 
+  n.name AS neighborhood,
+  n.boroname,
+  COUNT(cb.geom) AS intersecting_blocks
+FROM nyc_neighborhoods AS n
+LEFT JOIN nyc_census_blocks AS cb
+  ON ST_Intersects(n.geom, cb.geom)
+GROUP BY n.gid, n.name, n.boroname
+ORDER BY intersctig_blocks DESC, n.name
+
+
+--Find the single closest subway station (name and routes) to the street named 'Broadway' (or to a specific street segment), along with its distance in meters.
+SELECT
+  nearest.name AS station_name,
+  nearest.routes,
+  ROUND(nearest.distance_m::numeric, 2) AS distance_m
+FROM nyc_streets AS st
+CROSS JOIN LATERAL (
+  SELECT
+    s2.name,
+    s2.routes,
+    ST_Distance(s2.geom, st.geom) AS distance_m
+  FROM nyc_subway_stations AS s2
+  ORDER BY s2.geom <-> st.geom
+  LIMIT 1
+) AS nearest
+WHERE st.name = 'Broadway'
+ORDER BY nearest.distance_m
+LIMIT 1;
